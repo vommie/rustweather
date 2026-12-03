@@ -14,6 +14,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   panel shows around it, instead of a dark outline. The trend is a white arrow on a neutral gray disc that reads on light
   and dark panels. The digits are drawn a little heavier and never run under a sign.
 
+### Security
+
+- Dependencies updated: `url` 2.5.9 (RUSTSEC-2026-0592, a stack overflow on nested `blob:` URLs), and the yanked
+  releases `pin-project-lite` 0.2.17 and `async-executor` 1.14.0 replaced by 0.2.19 and 1.14.1.
+
 ## [0.1.14] - 2026-11-21
 
 ### Changed
