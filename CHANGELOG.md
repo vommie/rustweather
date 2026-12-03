@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-03
+
 ### Changed
 
 - New app icon in the flat family look: an upright raindrop with a radar, with a simpler drawing for 16 to 24 px. It
@@ -246,7 +248,8 @@ First release, replacing the `weather_tray.py` script.
 - Arch package with `build-package.sh`.
 - The application menu entry offers Radar and Settings as actions; a second start opens what it asks for.
 
-[Unreleased]: https://github.com/vommie/rustweather/compare/v0.1.14...HEAD
+[Unreleased]: https://github.com/vommie/rustweather/compare/v0.1.15...HEAD
+[0.1.15]: https://github.com/vommie/rustweather/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/vommie/rustweather/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/vommie/rustweather/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/vommie/rustweather/compare/v0.1.11...v0.1.12
