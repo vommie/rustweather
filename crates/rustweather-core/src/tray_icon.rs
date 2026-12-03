@@ -426,7 +426,7 @@ mod tests {
             for x in 0..128 {
                 for center in [TOP_SIGN, BOTTOM_SIGN] {
                     let d = from(center, x, y);
-                    if d >= SIGN_RADIUS + 1.0 && d <= SIGN_RADIUS + SIGN_GAP - 1.0 {
+                    if (SIGN_RADIUS + 1.0..=SIGN_RADIUS + SIGN_GAP - 1.0).contains(&d) {
                         assert_eq!(pixel(&rgba, x, y)[3], 0, "gap not clear at {x},{y}");
                     }
                 }
