@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- New app icon in the flat family look: an upright raindrop with a radar, with a simpler drawing for 16 to 24 px. It
+  replaces the sun and cloud in the menu, the window and notifications.
+- The tray tile now fills the whole icon. Its signs moved to the outer corners and got smaller: the warning triangle or
+  the rain dot at the top right, the trend at the bottom right. Each sits in a small gap cut out of the tile, so the
+  panel shows around it, instead of a dark outline. The trend is a white arrow on a neutral gray disc that reads on light
+  and dark panels. The digits are drawn a little heavier and never run under a sign.
+
 ## [0.1.14] - 2026-11-21
 
 ### Changed
