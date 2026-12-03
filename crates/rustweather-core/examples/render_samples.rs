@@ -8,68 +8,54 @@ use rustweather_core::tray_icon::{self, Look};
 
 fn main() {
     let dir = std::env::args().nth(1).unwrap_or_else(|| ".".into());
+    let look = |t: f32| Look {
+        temperature: Some(t),
+        ..Look::default()
+    };
     let looks = [
         Look {
-            temperature: Some(9.0),
-            ..Look::default()
-        },
-        Look {
-            temperature: Some(-12.0),
-            trend: Trend::Down,
-            ..Look::default()
-        },
-        Look {
-            temperature: Some(31.0),
             rain_soon: true,
-            ..Look::default()
+            ..look(-12.0)
         },
         Look {
-            temperature: Some(18.0),
-            alert: true,
             trend: Trend::Up,
-            ..Look::default()
+            ..look(3.0)
+        },
+        look(18.0),
+        Look {
+            alert: true,
+            trend: Trend::Down,
+            ..look(24.0)
         },
         Look {
-            temperature: Some(9.0),
+            rain_soon: true,
+            trend: Trend::Up,
+            ..look(33.0)
+        },
+        Look {
             stale: true,
-            ..Look::default()
+            ..look(17.0)
         },
         Look::default(),
-        Look {
-            temperature: Some(-3.0),
-            rain_soon: true,
-            trend: Trend::Up,
-            ..Look::default()
-        },
-        Look {
-            temperature: Some(24.0),
-            ..Look::default()
-        },
-        Look {
-            temperature: Some(0.0),
-            ..Look::default()
-        },
-        Look {
-            temperature: Some(11.0),
-            ..Look::default()
-        },
     ];
-    // Big, then real size on a dark and on a light panel.
-    let mut sheet = image::RgbaImage::from_pixel(10 * 100, 190, image::Rgba([0x2a, 0x2e, 0x32, 255]));
-    for y in 150..190 {
-        for x in 0..1000 {
-            sheet.put_pixel(x, y, image::Rgba([0xef, 0xf0, 0xf1, 255]));
+    // At 22, 44 and 64 px on a light and on a dark Breeze panel.
+    let panels = [[0xe3, 0xe5, 0xe7, 255], [0x2a, 0x2e, 0x32, 255]];
+    let width = looks.len() as u32 * 160;
+    let mut sheet = image::RgbaImage::from_pixel(width, 2 * 84, image::Rgba(panels[0]));
+    for y in 84..168 {
+        for x in 0..width {
+            sheet.put_pixel(x, y, image::Rgba(panels[1]));
         }
     }
     for (i, look) in looks.iter().enumerate() {
-        let x = i64::from(i as u32 * 100);
-        let big = image::RgbaImage::from_raw(88, 88, tray_icon::render(look, 88)).expect("size");
-        image::imageops::overlay(&mut sheet, &big, x + 6, 6);
-        let small = image::RgbaImage::from_raw(22, 22, tray_icon::render(look, 22)).expect("size");
-        image::imageops::overlay(&mut sheet, &small, x + 20, 108);
-        image::imageops::overlay(&mut sheet, &small, x + 20, 160);
-        let mid = image::RgbaImage::from_raw(32, 32, tray_icon::render(look, 32)).expect("size");
-        image::imageops::overlay(&mut sheet, &mid, x + 54, 104);
+        for row in 0..2_i64 {
+            let mut x = i64::from(i as u32 * 160) + 10;
+            for size in [22_u32, 44, 64] {
+                let picture = image::RgbaImage::from_raw(size, size, tray_icon::render(look, size)).expect("size");
+                image::imageops::overlay(&mut sheet, &picture, x, row * 84 + 42 - i64::from(size / 2));
+                x += i64::from(size) + 8;
+            }
+        }
     }
     sheet.save(format!("{dir}/tray.png")).expect("save");
     let view = View {
