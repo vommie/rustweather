@@ -78,8 +78,12 @@ impl Hover {
     }
 }
 
-/// True where the app can see the pointer on the panel.
+/// True where the app can see the pointer on the panel: on X11 by itself, under Plasma with Wayland through the KDE helper.
 pub fn usable() -> bool {
+    crate::kwin_helper::active() || x11_usable()
+}
+
+fn x11_usable() -> bool {
     std::env::var("XDG_SESSION_TYPE").map_or(true, |s| s != "wayland") && std::env::var_os("DISPLAY").is_some()
 }
 
@@ -95,32 +99,20 @@ fn tick(app: &App) {
     let Some(icon) = app.ui.borrow().tray_position.filter(|_| enabled) else {
         return;
     };
-    let mut hover = app.hover.borrow_mut();
-    if hover.x11.is_none() {
-        hover.x11 = x11rb::connect(None).ok().and_then(|(conn, screen)| {
-            let root = conn.setup().roots.get(screen)?.root;
-            Some((conn, root))
-        });
-    }
-    let Some(pointer) = hover
-        .x11
-        .as_ref()
-        .and_then(|(conn, root)| presence::pointer(conn, *root))
-    else {
-        return;
-    };
     let window = app.flyout.window();
     let visible = window.is_visible();
-    let card = visible.then(|| {
-        let (p, s) = (window.position(), window.size());
-        (
-            p.x,
-            p.y,
-            i32::try_from(s.width).unwrap_or(0),
-            i32::try_from(s.height).unwrap_or(0),
-        )
-    });
-    let action = hover.step(inside(pointer, icon, card), visible, Instant::now());
+    // The KDE helper already knows whether the pointer is on the icon or the card.
+    let helper = app.kde.borrow().as_ref().map(|h| h.state.lock().inside);
+    let mut hover = app.hover.borrow_mut();
+    let now_inside = if let Some(inside) = helper {
+        inside
+    } else {
+        match x11_inside(&mut hover, icon, window, visible) {
+            Some(inside) => inside,
+            None => return,
+        }
+    };
+    let action = hover.step(now_inside, visible, Instant::now());
     drop(hover);
     match action {
         Action::Show if !visible => app.toggle_flyout(icon.0, icon.1),
@@ -132,8 +124,33 @@ fn tick(app: &App) {
     }
 }
 
+/// Whether the X11 pointer is on the icon or the card; `None` without an X11 connection.
+fn x11_inside(hover: &mut Hover, icon: (i32, i32), window: &slint::Window, visible: bool) -> Option<bool> {
+    if hover.x11.is_none() {
+        hover.x11 = x11rb::connect(None).ok().and_then(|(conn, screen)| {
+            let root = conn.setup().roots.get(screen)?.root;
+            Some((conn, root))
+        });
+    }
+    let pointer = hover
+        .x11
+        .as_ref()
+        .and_then(|(conn, root)| presence::pointer(conn, *root))?;
+    let card = visible.then(|| {
+        let (p, s) = (window.position(), window.size());
+        (
+            p.x,
+            p.y,
+            i32::try_from(s.width).unwrap_or(0),
+            i32::try_from(s.height).unwrap_or(0),
+        )
+    });
+    Some(inside(pointer, icon, card))
+}
+
+/// The timer runs always: the KDE helper may start later, when the setting is switched on.
 pub fn start(app: &Rc<App>) {
-    if !usable() {
+    if !x11_usable() && !crate::kwin_helper::possible() {
         return;
     }
     let weak = Rc::downgrade(app);

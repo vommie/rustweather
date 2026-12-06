@@ -185,23 +185,27 @@ export component Chip inherits Rectangle {
 
 export component Switch inherits Rectangle {
     in-out property <bool> checked;
+    /// Off: grayed out and shown as off, for an option this desktop cannot use.
+    in property <bool> enabled: true;
     callback toggled(bool);
     width: 36px;
     height: 20px;
     border-radius: 10px;
-    background: root.checked ? Theme.primary : Theme.surface-selected;
+    opacity: root.enabled ? 1 : 0.45;
+    background: root.checked && root.enabled ? Theme.primary : Theme.surface-selected;
     animate background { duration: 120ms; }
     Rectangle {
         width: 14px;
         height: 14px;
         border-radius: 7px;
-        x: root.checked ? 19px : 3px;
+        x: root.checked && root.enabled ? 19px : 3px;
         y: 3px;
-        background: root.checked ? Theme.on-primary : Theme.text;
+        background: root.checked && root.enabled ? Theme.on-primary : Theme.text;
         animate x { duration: 120ms; easing: ease-in-out; }
     }
     TouchArea {
-        mouse-cursor: pointer;
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
         clicked => {
             root.checked = !root.checked;
             root.toggled(root.checked);

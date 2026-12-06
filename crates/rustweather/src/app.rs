@@ -63,6 +63,8 @@ pub struct App {
     pub search_results: RefCell<Vec<rustweather_core::settings::Place>>,
     pub flyout_closed_at: Cell<Instant>,
     pub hover: RefCell<crate::hover::Hover>,
+    /// The KDE helper while it runs (Plasma with Wayland only).
+    pub kde: RefCell<Option<crate::kwin_helper::Helper>>,
     pub hover_timer: slint::Timer,
     pub window_timer: slint::Timer,
     pub shown_view: Cell<View>,
@@ -176,7 +178,9 @@ impl App {
 
     /// What the app may fetch: this follows the screen and its own windows.
     fn update_presence(&self) {
-        let (locked, fullscreen) = self.outside.get();
+        let (locked, x11_fullscreen) = self.outside.get();
+        // Under Wayland only the KDE helper sees a fullscreen Wayland program.
+        let fullscreen = x11_fullscreen || self.kde.borrow().as_ref().is_some_and(|h| h.state.lock().fullscreen);
         let own_fullscreen = self.main.get_full() && on_screen(self.main.window());
         let quiet = locked || (fullscreen && !own_fullscreen);
         let in_use = on_screen(self.main.window()) || on_screen(self.mini.window()) || on_screen(self.flyout.window());
@@ -326,6 +330,9 @@ impl App {
             // A click on the icon first takes the focus away, which already closed it.
             // Reading the position back from a window that is not on screen yet can give (0, 0), so the wanted place is kept here.
             let position = radar_ui::flyout_position(self, x, y);
+            if let Some(helper) = self.kde.borrow().as_ref() {
+                helper.state.lock().card_place = Some((position.x, position.y));
+            }
             self.flyout.window().set_position(position);
             if let Err(e) = self.flyout.show() {
                 tracing::error!(error = %e, "[Flyout] Could not show");
@@ -362,7 +369,10 @@ impl App {
         tracing::debug!(?event, "[Tray] Event");
         match event {
             TrayEvent::Clicked(x, y) => {
-                self.ui.borrow_mut().tray_position = Some((x, y));
+                let moved = self.ui.borrow_mut().tray_position.replace((x, y)) != Some((x, y));
+                if moved && let Some(helper) = self.kde.borrow().as_ref() {
+                    helper.set_icon((x, y));
+                }
                 let _ = self.flyout.hide();
                 self.open_main(Some(2));
                 self.save_ui();
@@ -415,8 +425,48 @@ impl App {
         }
     }
 
+    /// Loads or removes the KDE helper as the setting and the desktop allow.
+    pub fn apply_kde_helper(&self) {
+        let wanted = self.settings.borrow().tray.kde_helper && crate::kwin_helper::possible();
+        let running = self.kde.borrow().is_some();
+        if wanted && !running {
+            let (icon, mini) = {
+                let ui = self.ui.borrow();
+                (ui.tray_position, ui.mini_window.map(|w| (w.x, w.y)))
+            };
+            match crate::kwin_helper::Helper::start(icon, mini) {
+                Ok(helper) => *self.kde.borrow_mut() = Some(helper),
+                Err(error) => tracing::warn!(%error, "[KDE helper] Not available"),
+            }
+        } else if !wanted && running {
+            self.kde.borrow_mut().take();
+        }
+        self.show_weather();
+    }
+
+    /// The small radar was moved through KWin: its place is kept like on X11.
+    pub fn keep_mini_place(&self) {
+        let moved = self.kde.borrow().as_ref().and_then(|h| {
+            let mut state = h.state.lock();
+            std::mem::take(&mut state.mini_moved)
+                .then_some(state.mini_place)
+                .flatten()
+        });
+        if let Some((x, y)) = moved {
+            let mut ui = self.ui.borrow_mut();
+            let mut state = ui.mini_window.unwrap_or_default();
+            state.x = x;
+            state.y = y;
+            ui.mini_window = Some(state);
+            drop(ui);
+            self.save_ui();
+        }
+    }
+
     pub fn quit(&self) {
         self.save_ui();
+        // Takes the script out of KWin again.
+        self.kde.borrow_mut().take();
         self.radar.send(Command::Close);
         let _ = slint::quit_event_loop();
     }
@@ -585,6 +635,7 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         search_results: RefCell::new(Vec::new()),
         flyout_closed_at: Cell::new(Instant::now() - Duration::from_secs(5)),
         hover: RefCell::new(crate::hover::Hover::default()),
+        kde: RefCell::new(None),
         hover_timer: slint::Timer::default(),
         window_timer: slint::Timer::default(),
         shown_view: Cell::new(view),
@@ -614,6 +665,7 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     crate::traffic_ui::wire(&app);
     crate::timeline_ui::wire(&app);
     crate::hover::start(&app);
+    app.apply_kde_helper();
     crate::window_state::wire(&app);
     app.main.set_page(app.ui.borrow().page);
     app.settings_state().set_page(app.ui.borrow().settings_page);
@@ -642,6 +694,7 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             with_app(|app| {
                 app.update_radar_activity();
                 crate::traffic_ui::show_problems(app);
+                app.keep_mini_place();
             });
         });
 

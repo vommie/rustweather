@@ -123,6 +123,9 @@ impl Default for Place {
 pub struct Tray {
     /// RustWeather's card while the pointer rests on the icon, instead of the panel's tooltip.
     pub hover_card: bool,
+    /// Under Plasma with Wayland: a KWin script places the card and the small radar, keeps them out of the taskbar and
+    /// reports hovering and fullscreen programs. Off on X11 and other desktops, which do not need or have it.
+    pub kde_helper: bool,
     pub show_rain_dot: bool,
     pub show_alert: bool,
     pub show_stale: bool,
@@ -146,6 +149,7 @@ impl Default for Tray {
     fn default() -> Self {
         Self {
             hover_card: false,
+            kde_helper: true,
             show_rain_dot: true,
             show_alert: true,
             show_stale: true,
