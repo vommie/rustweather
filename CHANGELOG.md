@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-06
+
+### Fixed
+
+- Under Plasma with Wayland the weather card no longer flashes up in the taskbar for a moment when it opens. While it
+  runs, the KDE helper adds two KWin window rules for the card and the small radar (shown in System Settings >
+  Window Management > Window Rules) and takes them out again when RustWeather quits or the helper is switched off;
+  your own rules stay untouched, and a copy of the rules file is kept once before the first change.
+
 ## [0.1.17] - 2026-12-06
 
 ### Changed
@@ -274,7 +283,8 @@ First release, replacing the `weather_tray.py` script.
 - Arch package with `build-package.sh`.
 - The application menu entry offers Radar and Settings as actions; a second start opens what it asks for.
 
-[Unreleased]: https://github.com/vommie/rustweather/compare/v0.1.17...HEAD
+[Unreleased]: https://github.com/vommie/rustweather/compare/v0.1.18...HEAD
+[0.1.18]: https://github.com/vommie/rustweather/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/vommie/rustweather/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/vommie/rustweather/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/vommie/rustweather/compare/v0.1.14...v0.1.15

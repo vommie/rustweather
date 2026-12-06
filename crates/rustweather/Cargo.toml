@@ -21,6 +21,7 @@ tokio.workspace = true
 chrono.workspace = true
 ksni.workspace = true
 zbus.workspace = true
+rust-ini.workspace = true
 notify-rust.workspace = true
 interprocess.workspace = true
 opener.workspace = true
