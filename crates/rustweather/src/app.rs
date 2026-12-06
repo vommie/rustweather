@@ -422,11 +422,17 @@ impl App {
     }
 }
 
-/// The window class: the desktop file and the task manager match on it, so the taskbar shows the right icon.
+/// The window class: the desktop file and the task manager match on it, so the taskbar shows the right icon. A window
+/// opened by a click on the tray icon also takes the panel's activation token along (Wayland).
 fn with_window_class(attributes: WindowAttributes) -> WindowAttributes {
     let attributes =
         slint::winit_030::winit::platform::x11::WindowAttributesExtX11::with_name(attributes, APP_ID, "rustweather");
-    slint::winit_030::winit::platform::wayland::WindowAttributesExtWayland::with_name(attributes, APP_ID, "rustweather")
+    let attributes = slint::winit_030::winit::platform::wayland::WindowAttributesExtWayland::with_name(
+        attributes,
+        APP_ID,
+        "rustweather",
+    );
+    crate::activation::attach(attributes)
 }
 
 fn select_backend() -> Result<(), slint::PlatformError> {
@@ -485,6 +491,8 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     }
     let secrets_store = Secrets::load(&paths.secrets_file())?;
     select_backend()?;
+    // Every window, also the card and the small radar, carries the app id, so the panel groups them with the app.
+    slint::set_xdg_app_id(APP_ID)?;
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(3)

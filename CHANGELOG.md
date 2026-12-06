@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Wayland: in the tray, RustWeather no longer puts "RustWeather", "RustWeather Radar" and "RustWeather Card" into the
+  taskbar although no window is open (Slint 1.19 creates a hidden window only when it is shown).
+- Wayland: the card and the small radar carry the app's id like the main window, so the panel groups them with RustWeather.
+- Wayland: a window opened by a click on the tray icon gets the focus (the panel's activation token is passed on).
+- Wayland: the small radar window can be moved by dragging again; the window manager moves it, on X11 too.
+
 ## [0.1.15] - 2026-12-03
 
 ### Changed

@@ -57,6 +57,7 @@ impl AppTray {
         StandardItem {
             label: label.into(),
             activate: Box::new(move |tray: &mut Self| {
+                crate::activation::remember();
                 let _ = tray.events.send(event.clone());
             }),
             ..Default::default()
@@ -75,10 +76,12 @@ impl ksni::Tray for AppTray {
     }
 
     fn activate(&mut self, x: i32, y: i32) {
+        crate::activation::remember();
         let _ = self.events.send(TrayEvent::Clicked(x, y));
     }
 
     fn secondary_activate(&mut self, _x: i32, _y: i32) {
+        crate::activation::remember();
         let _ = self.events.send(TrayEvent::MiddleClicked);
     }
 

@@ -1,5 +1,6 @@
 //! RustWeather: the temperature in your tray and a weather radar that leaves nothing to wish for.
 
+mod activation;
 mod alerts;
 mod app;
 mod desktop;

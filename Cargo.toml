@@ -16,8 +16,8 @@ publish = false
 
 [workspace.dependencies]
 rustweather-core = { path = "crates/rustweather-core" }
-slint = { version = "1.18", features = ["unstable-winit-030"] }
-slint-build = "1.18"
+slint = { version = "1.19", features = ["unstable-winit-030"] }
+slint-build = "1.19"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
