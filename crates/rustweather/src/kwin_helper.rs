@@ -34,6 +34,8 @@ pub struct State {
     pub mini_place: Option<(i32, i32)>,
     /// The small radar was moved: its place should be kept.
     pub mini_moved: bool,
+    /// The main window is minimized (Wayland tells the app nothing about it).
+    pub main_minimized: bool,
 }
 
 struct Interface {
@@ -48,6 +50,10 @@ impl Interface {
 
     fn hover(&self, inside: bool) {
         self.state.lock().inside = inside;
+    }
+
+    fn minimized(&self, on: bool) {
+        self.state.lock().main_minimized = on;
     }
 
     fn fullscreen(&self, on: bool) {
@@ -187,6 +193,53 @@ impl Helper {
         if let Err(error) = self.load(&service, Some(icon)) {
             tracing::warn!(%error, "[KDE helper] Could not reload the script");
         }
+    }
+
+    /// Restores and activates one of this app's windows by its title: a one-off script, loaded, run and removed again.
+    pub fn raise(&self, caption: &str) {
+        let pid = std::process::id();
+        let plugin = format!("rustweather_raise_{pid}");
+        let file = self.file.with_file_name(format!("kwin-raise-{pid}.js"));
+        let script = format!(
+            "for (const w of workspace.windowList()) {{ if (w.pid === {pid} && w.caption === {caption:?}) {{ \
+             w.minimized = false; workspace.activeWindow = w; }} }}"
+        );
+        let run = || -> zbus::Result<()> {
+            std::fs::write(&file, script).map_err(|e| zbus::Error::Failure(e.to_string()))?;
+            let _ = self.connection.call_method(
+                Some(KWIN),
+                "/Scripting",
+                Some(SCRIPTING),
+                "unloadScript",
+                &(plugin.as_str(),),
+            );
+            let id: i32 = self
+                .connection
+                .call_method(
+                    Some(KWIN),
+                    "/Scripting",
+                    Some(SCRIPTING),
+                    "loadScript",
+                    &(file.to_string_lossy().into_owned(), plugin.as_str()),
+                )?
+                .body()
+                .deserialize()?;
+            let path = format!("/Scripting/Script{id}");
+            self.connection
+                .call_method(Some(KWIN), path.as_str(), Some("org.kde.kwin.Script"), "run", &())?;
+            let _ = self.connection.call_method(
+                Some(KWIN),
+                "/Scripting",
+                Some(SCRIPTING),
+                "unloadScript",
+                &(plugin.as_str(),),
+            );
+            Ok(())
+        };
+        if let Err(error) = run() {
+            tracing::warn!(%error, "[KDE helper] Could not restore the window");
+        }
+        let _ = std::fs::remove_file(&file);
     }
 
     fn unload(&self) {

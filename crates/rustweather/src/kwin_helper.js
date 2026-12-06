@@ -84,7 +84,13 @@ function adopt(w) {
     if (w.pid !== PID) {
         return;
     }
-    if (w.caption === "RustWeather Card") {
+    if (w.caption === "RustWeather") {
+        // Wayland does not tell a program that its window was minimized; a click on the tray icon needs to know.
+        tell("Minimized", w.minimized);
+        w.minimizedChanged.connect(function () {
+            tell("Minimized", w.minimized);
+        });
+    } else if (w.caption === "RustWeather Card") {
         card = w;
         calm(w);
         place(w, "card");

@@ -44,6 +44,12 @@ pub struct Hover {
 }
 
 impl Hover {
+    /// A click on the icon: the card stays away until the pointer has left the icon once, so it does not cover the window
+    /// the click opened (or pop up after the click sent it to the tray).
+    pub fn clicked(&mut self) {
+        self.phase = Phase::Open;
+    }
+
     fn step(&mut self, inside: bool, card_visible: bool, now: Instant) -> Action {
         // The user closed the card by a click: it may only come back after the pointer left.
         if matches!(self.phase, Phase::Open | Phase::Closing) && !card_visible {
@@ -198,6 +204,20 @@ mod tests {
         assert_eq!(h.step(true, false, t0 + Duration::from_secs(3)), Action::None);
         assert_eq!(h.step(false, false, t0 + Duration::from_secs(4)), Action::None);
         assert_eq!(h.phase, Phase::Away);
+    }
+
+    #[test]
+    fn after_a_click_the_card_waits_until_the_pointer_left() {
+        let mut h = Hover::default();
+        let t0 = Instant::now();
+        h.clicked();
+        assert_eq!(h.step(true, false, t0 + Duration::from_secs(2)), Action::None);
+        assert_eq!(h.step(false, false, t0 + Duration::from_secs(3)), Action::None);
+        h.step(true, false, t0 + Duration::from_secs(4));
+        assert_eq!(
+            h.step(true, false, t0 + Duration::from_secs(4) + OPEN_AFTER),
+            Action::Show
+        );
     }
 
     #[test]
