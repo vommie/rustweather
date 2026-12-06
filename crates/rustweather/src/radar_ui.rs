@@ -666,14 +666,15 @@ pub fn wire(app: &std::rc::Rc<App>) {
         }
     });
     let weak_mini = weak.clone();
-    app.mini.on_drag(move |dx, dy| {
+    // Wayland does not let a window place itself; the window manager's own move works everywhere.
+    app.mini.on_drag(move || {
         if let Some(app) = weak_mini.upgrade() {
-            let scale = app.mini.window().scale_factor();
-            let p = app.mini.window().position();
-            app.mini.window().set_position(slint::PhysicalPosition::new(
-                p.x + (dx * scale) as i32,
-                p.y + (dy * scale) as i32,
-            ));
+            use slint::winit_030::WinitWindowAccessor as _;
+            app.mini.window().with_winit_window(|window| {
+                if let Err(error) = window.drag_window() {
+                    tracing::debug!(%error, "[Mini] The window manager did not take the move");
+                }
+            });
         }
     });
 
