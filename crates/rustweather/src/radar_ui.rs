@@ -706,9 +706,7 @@ pub fn wire(app: &std::rc::Rc<App>) {
     let weak_close = weak.clone();
     app.main.window().on_close_requested(move || {
         if let Some(app) = weak_close.upgrade() {
-            app.save_ui();
-            let _ = app.main.hide();
-            app.update_radar_activity();
+            app.hide_main();
         }
         slint::CloseRequestResponse::HideWindow
     });

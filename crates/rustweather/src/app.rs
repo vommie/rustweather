@@ -282,6 +282,12 @@ impl App {
         if let Err(e) = crate::window_state::show_restored(&self.main, saved) {
             tracing::error!(error = %e, "[App] Could not show the window");
         }
+        // Wayland lets a program not restore its own minimized window; KWin does it for the helper.
+        if let Some(helper) = self.kde.borrow().as_ref()
+            && std::mem::take(&mut helper.state.lock().main_minimized)
+        {
+            helper.raise("RustWeather");
+        }
         self.update_radar_activity();
     }
 
@@ -374,7 +380,13 @@ impl App {
                     helper.set_icon((x, y));
                 }
                 let _ = self.flyout.hide();
-                self.open_main(Some(2));
+                self.hover.borrow_mut().clicked();
+                // The same click brings RustWeather out of the tray and sends it back.
+                if self.main_on_screen() {
+                    self.hide_main();
+                } else {
+                    self.open_main(Some(2));
+                }
                 self.save_ui();
             }
             // Without the hover card, as under Wayland, this is the way to the card.
@@ -423,6 +435,26 @@ impl App {
         if let Err(e) = opener::open(self.paths.logs()) {
             self.toast(&format!("Could not open the logs: {e}"), 3);
         }
+    }
+
+    /// True while the main window can be seen: open and not minimized. Under Wayland only the KDE helper knows the latter.
+    pub fn main_on_screen(&self) -> bool {
+        on_screen(self.main.window())
+            && !self
+                .kde
+                .borrow()
+                .as_ref()
+                .is_some_and(|h| h.state.lock().main_minimized)
+    }
+
+    /// Back to the tray, the same as closing the window.
+    pub fn hide_main(&self) {
+        self.save_ui();
+        let _ = self.main.hide();
+        if let Some(helper) = self.kde.borrow().as_ref() {
+            helper.state.lock().main_minimized = false;
+        }
+        self.update_radar_activity();
     }
 
     /// Loads or removes the KDE helper as the setting and the desktop allow.
