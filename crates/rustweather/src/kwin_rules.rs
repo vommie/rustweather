@@ -1,5 +1,7 @@
 //! KWin window rules for the card and the small radar. The KDE helper's script only sees a window once KWin shows it,
 //! so for a moment the panel listed the card. A rule is applied while KWin sets the window up, before anything sees it.
+//! They match the app id and the exact title: Slint creates the card anew on every show under Wayland, and the title is
+//! the one thing set from the first moment on each time.
 //! The rules live in `~/.config/kwinrulesrc` only while the helper runs, under their own group names, and leave the
 //! user's own rules alone; a copy of the file is kept once before the first change.
 
@@ -7,18 +9,18 @@ use std::path::{Path, PathBuf};
 
 use ini::Ini;
 
-use crate::app::{CARD_CLASS_SUFFIX, RADAR_CLASS_SUFFIX};
 use rustweather_core::APP_ID;
 
+/// Group name, window title, description.
 const GROUPS: [(&str, &str, &str); 2] = [
     (
         "rustweather-card",
-        CARD_CLASS_SUFFIX,
+        "RustWeather Card",
         "RustWeather card (added by RustWeather's KDE helper)",
     ),
     (
         "rustweather-radar",
-        RADAR_CLASS_SUFFIX,
+        "RustWeather Radar",
         "RustWeather small radar (added by RustWeather's KDE helper)",
     ),
 ];
@@ -57,16 +59,18 @@ fn set_names(conf: &mut Ini, names: &[String]) {
 fn apply(conf: &mut Ini, on: bool) -> bool {
     let mut list = names(conf);
     let before = list.clone();
-    for (group, suffix, description) in GROUPS {
+    for (group, title, description) in GROUPS {
         list.retain(|n| n != group);
         conf.delete(Some(group));
         if on {
             list.push(group.to_owned());
             conf.with_section(Some(group))
                 .set("Description", description)
-                .set("wmclass", format!("{APP_ID}{suffix}"))
+                .set("wmclass", APP_ID)
                 .set("wmclasscomplete", "false")
                 .set("wmclassmatch", "1")
+                .set("title", title)
+                .set("titlematch", "1")
                 .set("skiptaskbar", "true")
                 .set("skiptaskbarrule", "2")
                 .set("skippager", "true")
@@ -136,9 +140,10 @@ mod tests {
         apply(&mut conf, true);
         assert_eq!(names(&conf), ["abc", "rustweather-card", "rustweather-radar"]);
         assert_eq!(conf.get_from(Some("General"), "count"), Some("3"));
+        assert_eq!(conf.get_from(Some("rustweather-card"), "wmclass"), Some(APP_ID));
         assert_eq!(
-            conf.get_from(Some("rustweather-card"), "wmclass"),
-            Some(format!("{APP_ID}.card").as_str())
+            conf.get_from(Some("rustweather-card"), "title"),
+            Some("RustWeather Card")
         );
         apply(&mut conf, true);
         assert_eq!(names(&conf).len(), 3, "added once");
