@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- KDE helper for Plasma under Wayland (Settings > Tray > Under Wayland, on by default): a small KWin script that RustWeather
+  loads while it runs. The weather card opens again when the pointer rests on the tray icon and sits right above it; the
+  card and the small radar stay out of the taskbar and above other windows, and the small radar comes back where it was
+  moved to. RustWeather also learns when any program is fullscreen and stays quiet then, like on X11. The switch is grayed
+  out where it cannot work (X11, other desktops); there the card opens from the tray menu.
+
 ### Fixed
 
 - Wayland: in the tray, RustWeather no longer puts "RustWeather", "RustWeather Radar" and "RustWeather Card" into the

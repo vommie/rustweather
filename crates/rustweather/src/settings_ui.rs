@@ -54,6 +54,8 @@ fn data(app: &App, s: &Settings) -> SettingsData {
         tile_fg: s.tray.foreground.as_str().into(),
         hover_card: s.tray.hover_card,
         hover_usable: crate::hover::usable(),
+        kde_helper: s.tray.kde_helper,
+        kde_usable: crate::kwin_helper::possible(),
         show_rain: s.tray.show_rain_dot,
         show_alert: s.tray.show_alert,
         show_stale: s.tray.show_stale,
@@ -215,6 +217,7 @@ pub fn refresh_health(app: &App) {
 fn set_bool(s: &mut Settings, key: &str, value: bool) {
     match key {
         "hover-card" => s.tray.hover_card = value,
+        "kde-helper" => s.tray.kde_helper = value,
         "show-rain" => s.tray.show_rain_dot = value,
         "show-alert" => s.tray.show_alert = value,
         "show-stale" => s.tray.show_stale = value,
@@ -301,6 +304,7 @@ fn apply(app: &App) {
     app.flyout.global::<Theme>().set_mode(mode);
     app.mini.global::<Theme>().set_mode(mode);
     app.push_radar_config();
+    app.apply_kde_helper();
     crate::radar_ui::show_heat_scale(app);
     app.show_weather();
 }

@@ -7,7 +7,7 @@ import { Card, Choice, Icon, IconButton, SettingRow, Slider, Switch, TextButton 
 
 export struct SettingsData {
     theme: int, refresh: int, forecast: int, autostart: bool, log-level: int, station-url: string,
-    tile-bg: string, tile-fg: string, hover-card: bool, hover-usable: bool,
+    tile-bg: string, tile-fg: string, hover-card: bool, hover-usable: bool, kde-helper: bool, kde-usable: bool,
     show-rain: bool, show-alert: bool, show-stale: bool, show-trend: bool,
     line-feels: bool, line-range: bool, line-rain: bool, line-alerts: bool, line-wind: bool, line-humidity: bool,
     line-sun: bool, line-age: bool, line-next: bool,
@@ -28,8 +28,10 @@ export struct HealthRow { name: string, state: int, last: string, latency: strin
 component Sw inherits SettingRow {
     in-out property <bool> on;
     in property <string> key;
+    /// False where the option cannot work on this desktop: the switch is grayed out.
+    in property <bool> available: true;
     callback changed-to(string, bool);
-    Switch { y: 4px; checked: root.on; toggled(v) => { root.changed-to(root.key, v); } }
+    Switch { y: 4px; checked: root.on; enabled: root.available; toggled(v) => { root.changed-to(root.key, v); } }
 }
 
 component Page inherits ScrollView {
@@ -165,9 +167,22 @@ export component SettingsPage inherits Rectangle {
                         label: "Show the weather card";
                         tip: SettingsState.data.hover-usable
                             ? "Shows the card instead of the panel's tooltip. Click the icon once, so RustWeather knows where it sits"
-                            : "Needs X11: under Wayland a program cannot see the pointer on the panel";
+                            : "Needs X11, or the KDE helper under Plasma: under Wayland a program cannot see the pointer on the panel";
                         key: "hover-card";
                         on: SettingsState.data.hover-card;
+                        changed-to(k, v) => { SettingsState.set-bool(k, v); }
+                    }
+                }
+                Card {
+                    title: "Under Wayland";
+                    Sw {
+                        label: "Use the KDE helper";
+                        tip: SettingsState.data.kde-usable
+                            ? "A small KWin script, loaded while RustWeather runs: it opens the card when the pointer rests on the icon, places it there, keeps the card and the small radar above other windows and out of the taskbar, and tells RustWeather about programs in fullscreen"
+                            : "Only under Plasma with Wayland. X11 does not need it, and other desktops have no KWin";
+                        key: "kde-helper";
+                        available: SettingsState.data.kde-usable;
+                        on: SettingsState.data.kde-helper;
                         changed-to(k, v) => { SettingsState.set-bool(k, v); }
                     }
                 }

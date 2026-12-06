@@ -92,6 +92,14 @@ fn remember(app: &App) {
         let before = (ui.main_window, ui.mini_window);
         ui.main_window = capture(app.main.window(), ui.main_window);
         ui.mini_window = capture(app.mini.window(), ui.mini_window);
+        // Wayland tells a window nothing about its place; the KDE helper does.
+        if let (Some(state), Some((x, y))) = (
+            ui.mini_window.as_mut(),
+            app.kde.borrow().as_ref().and_then(|h| h.state.lock().mini_place),
+        ) {
+            state.x = x;
+            state.y = y;
+        }
         before != (ui.main_window, ui.mini_window)
     };
     if changed {
