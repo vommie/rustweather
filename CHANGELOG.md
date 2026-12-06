@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Added
 
 - KDE helper for Plasma under Wayland (Settings > Tray > Under Wayland, on by default): a small KWin script that RustWeather
@@ -264,7 +266,8 @@ First release, replacing the `weather_tray.py` script.
 - Arch package with `build-package.sh`.
 - The application menu entry offers Radar and Settings as actions; a second start opens what it asks for.
 
-[Unreleased]: https://github.com/vommie/rustweather/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/vommie/rustweather/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/vommie/rustweather/compare/v0.1.15...v0.2.0
 [0.1.15]: https://github.com/vommie/rustweather/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/vommie/rustweather/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/vommie/rustweather/compare/v0.1.12...v0.1.13
