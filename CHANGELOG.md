@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-06
+
+### Fixed
+
+- Under Plasma with Wayland the weather card still flashed up in the taskbar from its second opening on: the window is
+  made anew each time, and the new one lost the id the window rule looked for. The rules now match the app id and the
+  card's title, and every window keeps the app id, so no opening of the card reaches the taskbar.
+
 ## [0.1.18] - 2026-12-06
 
 ### Fixed
@@ -283,7 +291,8 @@ First release, replacing the `weather_tray.py` script.
 - Arch package with `build-package.sh`.
 - The application menu entry offers Radar and Settings as actions; a second start opens what it asks for.
 
-[Unreleased]: https://github.com/vommie/rustweather/compare/v0.1.18...HEAD
+[Unreleased]: https://github.com/vommie/rustweather/compare/v0.1.19...HEAD
+[0.1.19]: https://github.com/vommie/rustweather/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/vommie/rustweather/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/vommie/rustweather/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/vommie/rustweather/compare/v0.1.15...v0.1.16
