@@ -507,14 +507,37 @@ impl App {
 /// The window class: the desktop file and the task manager match on it, so the taskbar shows the right icon. A window
 /// opened by a click on the tray icon also takes the panel's activation token along (Wayland).
 fn with_window_class(attributes: WindowAttributes) -> WindowAttributes {
-    let attributes =
-        slint::winit_030::winit::platform::x11::WindowAttributesExtX11::with_name(attributes, APP_ID, "rustweather");
+    let class = window_class();
+    let attributes = slint::winit_030::winit::platform::x11::WindowAttributesExtX11::with_name(
+        attributes,
+        class.as_str(),
+        "rustweather",
+    );
     let attributes = slint::winit_030::winit::platform::wayland::WindowAttributesExtWayland::with_name(
         attributes,
-        APP_ID,
+        class.as_str(),
         "rustweather",
     );
     crate::activation::attach(attributes)
+}
+
+/// Which window Slint creates next: windows are created in a fixed order at start, see `run`.
+static NEXT_WINDOW: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+pub const CARD_CLASS_SUFFIX: &str = ".card";
+pub const RADAR_CLASS_SUFFIX: &str = ".radar";
+
+/// The main window carries the app id; under KWin with Wayland the card and the small radar get their own, so the KDE
+/// helper's window rules keep them out of the taskbar before they appear (their titles arrive only after KWin saw them).
+fn window_class() -> String {
+    // Without the helper the panel may list them, and it finds the app's icon only under the app id.
+    if !crate::kwin_helper::possible() {
+        return APP_ID.to_owned();
+    }
+    match NEXT_WINDOW.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => format!("{APP_ID}{CARD_CLASS_SUFFIX}"),
+        2 => format!("{APP_ID}{RADAR_CLASS_SUFFIX}"),
+        _ => APP_ID.to_owned(),
+    }
 }
 
 fn select_backend() -> Result<(), slint::PlatformError> {
@@ -573,8 +596,6 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     }
     let secrets_store = Secrets::load(&paths.secrets_file())?;
     select_backend()?;
-    // Every window, also the card and the small radar, carries the app id, so the panel groups them with the app.
-    slint::set_xdg_app_id(APP_ID)?;
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(3)
@@ -585,8 +606,11 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     let http = Http::new()?;
     http.traffic().persist_to(paths.cache.join("traffic.json"));
     let main = MainWindow::new()?;
+    NEXT_WINDOW.store(1, std::sync::atomic::Ordering::Relaxed);
     let flyout = FlyoutWindow::new()?;
+    NEXT_WINDOW.store(2, std::sync::atomic::Ordering::Relaxed);
     let mini = MiniWindow::new()?;
+    NEXT_WINDOW.store(0, std::sync::atomic::Ordering::Relaxed);
     let mode = match settings.general.theme {
         rustweather_core::settings::ThemeMode::System => 0,
         rustweather_core::settings::ThemeMode::Dark => 1,

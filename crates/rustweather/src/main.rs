@@ -7,6 +7,7 @@ mod desktop;
 mod hover;
 mod instance;
 mod kwin_helper;
+mod kwin_rules;
 mod logging;
 mod models;
 mod presence;

@@ -150,6 +150,7 @@ impl Helper {
             state,
         };
         helper.load(&service, icon)?;
+        helper.rules(true);
         ACTIVE.store(true, Ordering::Relaxed);
         Ok(helper)
     }
@@ -242,6 +243,19 @@ impl Helper {
         let _ = std::fs::remove_file(&file);
     }
 
+    /// Adds or removes the window rules and lets KWin read them.
+    fn rules(&self, on: bool) {
+        match crate::kwin_rules::set(on) {
+            Ok(true) => {
+                let _ = self
+                    .connection
+                    .call_method(Some(KWIN), "/KWin", Some("org.kde.KWin"), "reconfigure", &());
+            }
+            Ok(false) => {}
+            Err(error) => tracing::warn!(%error, "[KDE helper] Could not write the window rules"),
+        }
+    }
+
     fn unload(&self) {
         let _ = self.connection.call_method(
             Some(KWIN),
@@ -256,6 +270,7 @@ impl Helper {
 impl Drop for Helper {
     fn drop(&mut self) {
         ACTIVE.store(false, Ordering::Relaxed);
+        self.rules(false);
         self.unload();
         let _ = std::fs::remove_file(&self.file);
     }
