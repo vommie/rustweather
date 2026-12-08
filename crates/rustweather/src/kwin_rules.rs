@@ -2,8 +2,9 @@
 //! so for a moment the panel listed the card. A rule is applied while KWin sets the window up, before anything sees it.
 //! They match the app id and the exact title: Slint creates the card anew on every show under Wayland, and the title is
 //! the one thing set from the first moment on each time.
-//! The rules live in `~/.config/kwinrulesrc` only while the helper runs, under their own group names, and leave the
-//! user's own rules alone; a copy of the file is kept once before the first change.
+//! The rules live in KWin's `kwinrulesrc` (in KWin's config folder, `kwin_place::config_dir`) only while the helper runs,
+//! under their own group names, and leave the user's own rules alone; a copy of the file is kept once before the first
+//! change. The file is read and written literally (no quotes, no escapes, as KDE writes it) and replaced atomically.
 
 use std::path::{Path, PathBuf};
 
@@ -26,7 +27,7 @@ const GROUPS: [(&str, &str, &str); 2] = [
 ];
 
 fn file() -> Option<PathBuf> {
-    directories::BaseDirs::new().map(|d| d.config_dir().join("kwinrulesrc"))
+    Some(crate::kwin_place::rules::file(&crate::kwin_place::config_dir()))
 }
 
 /// KWin 6 keeps the order of the rules under `Order`; older files (and KWin before it rewrote one) use `rules` and `count`.
@@ -100,10 +101,10 @@ pub fn set(on: bool) -> std::io::Result<bool> {
     let Some(path) = file() else {
         return Ok(false);
     };
-    let mut conf = if path.exists() {
-        Ini::load_from_file(&path).map_err(|e| std::io::Error::other(e.to_string()))?
-    } else {
-        Ini::new()
+    let mut conf = match std::fs::read_to_string(&path) {
+        Ok(text) => crate::kwin_place::rules::parse(&text).map_err(|e| std::io::Error::other(e.to_string()))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ini::new(),
+        Err(e) => return Err(e),
     };
     let present = names(&conf).iter().any(|n| GROUPS.iter().any(|g| g.0 == n));
     if !on && !present {
@@ -113,7 +114,9 @@ pub fn set(on: bool) -> std::io::Result<bool> {
     if !apply(&mut conf, on) {
         return Ok(false);
     }
-    conf.write_to_file(&path)?;
+    let tmp = path.with_extension("rustweather-tmp");
+    std::fs::write(&tmp, crate::kwin_place::rules::render(&conf)?)?;
+    std::fs::rename(&tmp, &path)?;
     Ok(true)
 }
 

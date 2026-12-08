@@ -5,7 +5,7 @@ default-members = ["crates/rustweather-core", "crates/rustweather"]
 
 [workspace.package]
 # Single source of truth for the app version.
-version = "0.1.19"
+version = "0.1.20"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -29,10 +29,11 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 tracing-appender = "0.2"
 atomic-write-file = "0.3"
 directories = "6"
+procfs = { version = "0.18", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 # HTTP/2 connection reuse and parallel tile fetches; rustls so no system OpenSSL is needed.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "gzip", "json"] }
-tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "signal"] }
 base64 = "0.22"
 flate2 = "1"
 # The DWD radar grid is a polar stereographic projection.

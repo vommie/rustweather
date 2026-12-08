@@ -5,6 +5,26 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-08
+
+### Fixed
+
+- Native Wayland under KWin: the main window opens where it was last, on the monitor it was on. KWin reports every
+  place it gets (drag, key, tiling, Window to Next Screen), so this holds after a crash or a killed run too; a window
+  maximized on another monitor opens there maximized and restores to its place on that monitor.
+- A window shown again from the tray while it was maximized comes back maximized: the request is repeated until the
+  window manager has done it, and on Wayland it goes along with the new window.
+- The main window's size and place are saved when it goes to the tray and at quit.
+- SIGTERM, SIGINT and SIGHUP quit RustWeather like the tray's Quit: the state is saved and the KDE helper's scripts and
+  rules leave KWin. A second signal ends it at once.
+- The KDE helper starts its script the way KWin runs it reliably and waits for its answer (on a desktop with many
+  scripts it could stay loaded without running), only KWin's calls reach it, and its rules land in the file KWin reads
+  also when RustWeather runs with other config folders; the file is written as KDE writes it and replaced atomically.
+
+### Security
+
+- serde_json 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659).
+
 ## [0.1.19] - 2026-12-06
 
 ### Fixed
@@ -291,7 +311,8 @@ First release, replacing the `weather_tray.py` script.
 - Arch package with `build-package.sh`.
 - The application menu entry offers Radar and Settings as actions; a second start opens what it asks for.
 
-[Unreleased]: https://github.com/vommie/rustweather/compare/v0.1.19...HEAD
+[Unreleased]: https://github.com/vommie/rustweather/compare/v0.1.20...HEAD
+[0.1.20]: https://github.com/vommie/rustweather/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/vommie/rustweather/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/vommie/rustweather/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/vommie/rustweather/compare/v0.1.16...v0.1.17
