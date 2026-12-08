@@ -449,6 +449,7 @@ impl App {
 
     /// Back to the tray, the same as closing the window.
     pub fn hide_main(&self) {
+        crate::window_state::remember(self);
         self.save_ui();
         let _ = self.main.hide();
         if let Some(helper) = self.kde.borrow().as_ref() {
@@ -496,6 +497,7 @@ impl App {
     }
 
     pub fn quit(&self) {
+        crate::window_state::at_quit(self);
         self.save_ui();
         // Takes the script out of KWin again.
         self.kde.borrow_mut().take();
@@ -507,13 +509,10 @@ impl App {
 /// The window class: the desktop file and the task manager match on it, so the taskbar shows the right icon. A window
 /// opened by a click on the tray icon also takes the panel's activation token along (Wayland).
 fn with_window_class(attributes: WindowAttributes) -> WindowAttributes {
-    let attributes =
-        slint::winit_030::winit::platform::x11::WindowAttributesExtX11::with_name(attributes, APP_ID, "rustweather");
-    let attributes = slint::winit_030::winit::platform::wayland::WindowAttributesExtWayland::with_name(
-        attributes,
-        APP_ID,
-        "rustweather",
-    );
+    // Wayland app id = app id, X11 `WM_CLASS` = ("", app id), as Slint's own app id sets it for windows made anew: the
+    // empty X11 instance keeps KWin's rule for the native Wayland main window (`kwin_place`) off the X11 window. winit's
+    // X11 and Wayland `with_name` write the same fields.
+    let attributes = slint::winit_030::winit::platform::x11::WindowAttributesExtX11::with_name(attributes, APP_ID, "");
     crate::activation::attach(attributes)
 }
 
@@ -757,6 +756,8 @@ pub fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(page) = cli.open.as_deref() {
         app.open_requested(page);
     }
+    crate::window_state::start_kwin(&app);
+    crate::quit_signals::install(app.runtime.handle());
     slint::run_event_loop_until_quit()?;
     Ok(())
 }

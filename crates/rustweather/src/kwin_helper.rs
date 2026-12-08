@@ -20,6 +20,50 @@ const ICON_REACH: i32 = 14;
 
 /// True while the script runs: hovering and fullscreen come from it.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Set when the script greets the app from inside KWin (`Hello`): proof that KWin really runs it.
+static ALIVE: AtomicBool = AtomicBool::new(false);
+/// How long to wait for the script's greeting before trying another way to start it.
+const HELLO_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+/// KWin's unique bus name: only its calls count (another program on the session bus could call the helper too).
+static KWIN_OWNER: Mutex<Option<String>> = Mutex::new(None);
+
+/// Whether a call came from KWin itself.
+fn sent_by_kwin(header: &zbus::message::Header<'_>) -> bool {
+    let kwin = KWIN_OWNER.lock().clone();
+    matches!((header.sender(), kwin), (Some(s), Some(k)) if s.as_str() == k)
+}
+
+/// Runs a loaded script. `Scripting.start` runs every loaded script that does not run yet. Not `run` on the script's
+/// object first (`/Scripting/Script<id>`): KWin numbers a new script by the count of loaded ones, so after another
+/// script went the id can be one that a running or dying script still holds, and `run` reaches that one (RustView,
+/// Plasma 6.8). `greeted` says whether the script answered; without an answer it is run through its own object.
+fn run_script(connection: &Connection, id: i32, greeted: Option<fn() -> bool>) -> zbus::Result<()> {
+    let started = connection
+        .call_method(Some(KWIN), "/Scripting", Some(SCRIPTING), "start", &())
+        .map(drop);
+    if started.is_ok() && greeted.is_none_or(|g| g()) {
+        return Ok(());
+    }
+    // Plasma 6 names the script's object /Scripting/Script<id>; older versions /<id>.
+    let run = |path: String| {
+        connection
+            .call_method(Some(KWIN), path.as_str(), Some("org.kde.kwin.Script"), "run", &())
+            .map(drop)
+    };
+    run(format!("/Scripting/Script{id}")).or_else(|_| run(format!("/{id}")))
+}
+
+/// Waits up to `HELLO_WAIT` for the script's greeting (the connection serves calls meanwhile).
+fn greeted() -> bool {
+    let until = std::time::Instant::now() + HELLO_WAIT;
+    while std::time::Instant::now() < until {
+        if ALIVE.load(Ordering::SeqCst) {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    ALIVE.load(Ordering::SeqCst)
+}
 
 pub fn active() -> bool {
     ACTIVE.load(Ordering::Relaxed)
@@ -42,28 +86,50 @@ struct Interface {
     state: Arc<Mutex<State>>,
 }
 
-#[zbus::interface(name = "io.github.vommie.rustweather.Helper")]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "zbus's interface macro hands the header over by value"
+)]
+// `spawn = false`: the calls are handled one after another in the order KWin sent them (with a task for each call,
+// zbus's default, two reports right after each other could arrive the wrong way round).
+#[zbus::interface(name = "io.github.vommie.rustweather.Helper", spawn = false)]
 impl Interface {
-    fn hello(&self) {
-        tracing::info!("[KDE helper] Running in KWin");
+    #[allow(
+        clippy::unused_self,
+        reason = "zbus calls the methods of an interface on the object it serves"
+    )]
+    fn hello(&self, #[zbus(header)] header: zbus::message::Header<'_>) {
+        if sent_by_kwin(&header) {
+            ALIVE.store(true, Ordering::SeqCst);
+            tracing::info!("[KDE helper] Running in KWin");
+        }
     }
 
-    fn hover(&self, inside: bool) {
-        self.state.lock().inside = inside;
+    fn hover(&self, #[zbus(header)] header: zbus::message::Header<'_>, inside: bool) {
+        if sent_by_kwin(&header) {
+            self.state.lock().inside = inside;
+        }
     }
 
-    fn minimized(&self, on: bool) {
-        self.state.lock().main_minimized = on;
+    fn minimized(&self, #[zbus(header)] header: zbus::message::Header<'_>, on: bool) {
+        if sent_by_kwin(&header) {
+            self.state.lock().main_minimized = on;
+        }
     }
 
-    fn fullscreen(&self, on: bool) {
-        tracing::debug!(on, "[KDE helper] Fullscreen");
-        self.state.lock().fullscreen = on;
+    fn fullscreen(&self, #[zbus(header)] header: zbus::message::Header<'_>, on: bool) {
+        if sent_by_kwin(&header) {
+            tracing::debug!(on, "[KDE helper] Fullscreen");
+            self.state.lock().fullscreen = on;
+        }
     }
 
     /// Where a window should go; `false` leaves it to KWin. Three reply values, so the script's callback gets them one by one.
     #[zbus(out_args("x", "y", "known"))]
-    fn place(&self, which: &str) -> (i32, i32, bool) {
+    fn place(&self, #[zbus(header)] header: zbus::message::Header<'_>, which: &str) -> (i32, i32, bool) {
+        if !sent_by_kwin(&header) {
+            return (0, 0, false);
+        }
         let state = self.state.lock();
         let place = match which {
             "card" => state.card_place,
@@ -73,8 +139,8 @@ impl Interface {
         place.map_or((0, 0, false), |(x, y)| (x, y, true))
     }
 
-    fn moved(&self, which: &str, x: i32, y: i32) {
-        if which == "mini" {
+    fn moved(&self, #[zbus(header)] header: zbus::message::Header<'_>, which: &str, x: i32, y: i32) {
+        if which == "mini" && sent_by_kwin(&header) {
             let mut state = self.state.lock();
             state.mini_place = Some((x, y));
             state.mini_moved = true;
@@ -98,11 +164,16 @@ pub fn possible() -> bool {
 fn ask_possible() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
         && Connection::session().is_ok_and(|c| {
-            let owner = || -> zbus::Result<bool> {
+            let owner = || -> zbus::Result<String> {
                 let name = zbus::names::BusName::try_from(KWIN)?;
-                Ok(zbus::blocking::fdo::DBusProxy::new(&c)?.name_has_owner(name)?)
+                Ok(zbus::blocking::fdo::DBusProxy::new(&c)?
+                    .get_name_owner(name)?
+                    .to_string())
             };
-            owner().unwrap_or(false)
+            owner().is_ok_and(|owner| {
+                *KWIN_OWNER.lock() = Some(owner);
+                true
+            })
         })
 }
 
@@ -177,14 +248,13 @@ impl Helper {
         if id < 0 {
             return Err(zbus::Error::Failure("KWin did not load the script".into()));
         }
-        // Plasma 6 names the script's object /Scripting/Script<id>; older versions /<id>.
-        let run = |path: String| {
-            self.connection
-                .call_method(Some(KWIN), path.as_str(), Some("org.kde.kwin.Script"), "run", &())
-                .map(drop)
-        };
-        run(format!("/Scripting/Script{id}")).or_else(|_| run(format!("/{id}")))?;
-        tracing::info!(id, "[KDE helper] Script loaded");
+        ALIVE.store(false, Ordering::SeqCst);
+        run_script(&self.connection, id, Some(greeted))?;
+        if ALIVE.load(Ordering::SeqCst) {
+            tracing::info!(id, "[KDE helper] Script loaded");
+        } else {
+            tracing::warn!(id, "[KDE helper] KWin loaded the script but does not run it");
+        }
         Ok(())
     }
 
@@ -225,9 +295,7 @@ impl Helper {
                 )?
                 .body()
                 .deserialize()?;
-            let path = format!("/Scripting/Script{id}");
-            self.connection
-                .call_method(Some(KWIN), path.as_str(), Some("org.kde.kwin.Script"), "run", &())?;
+            run_script(&self.connection, id, None)?;
             let _ = self.connection.call_method(
                 Some(KWIN),
                 "/Scripting",
